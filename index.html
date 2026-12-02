@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopping list</title>
+<style>
+  :root { --bg:#fafaf7; --card:#fff; --ink:#1f2933; --mute:#6b7280; --line:#e5e7eb; --acc:#2f7d4f; --accbg:#e6f3ec; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14181b; --card:#1d2327; --ink:#e8ecef; --mute:#97a1a8; --line:#2c353a; --acc:#5fb881; --accbg:#1f3328; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); padding:12px 12px 40px; }
+  main { max-width:480px; margin:0 auto; }
+  h1 { font-size:22px; margin:4px 0 8px; }
+  .bar { position:sticky; top:0; background:var(--bg); padding:6px 0 10px; z-index:2; font-size:14px; color:var(--mute); }
+  .track { height:8px; background:var(--line); border-radius:99px; overflow:hidden; margin-bottom:6px; }
+  .fill { height:100%; width:0; background:var(--acc); transition:width .2s; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; margin:12px 0; overflow:hidden; }
+  h2 { font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); margin:0; padding:10px 14px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
+  label { display:flex; align-items:center; gap:14px; padding:14px; border-bottom:1px solid var(--line); cursor:pointer; }
+  label:last-child { border-bottom:0; }
+  input { appearance:none; -webkit-appearance:none; width:28px; height:28px; flex:none; border:2px solid var(--mute); border-radius:7px; margin:0; display:grid; place-content:center; }
+  input:checked { background:var(--acc); border-color:var(--acc); }
+  input:checked::after { content:""; width:7px; height:13px; border:solid #fff; border-width:0 3px 3px 0; transform:rotate(45deg) translate(-1px,-1px); }
+  .t { flex:1; min-width:0; }
+  .q { display:block; font-size:14px; color:var(--mute); }
+  .p { font-size:14px; color:var(--mute); flex:none; }
+  label:has(input:checked) { background:var(--accbg); }
+  input:checked ~ .t { text-decoration:line-through; color:var(--mute); }
+  .tot { margin:14px 2px; font-size:15px; display:flex; justify-content:space-between; }
+  button { font:inherit; font-size:15px; padding:10px 16px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Shopping list</h1>
+  <div class="bar">
+    <div class="track"><div class="fill" id="fill"></div></div>
+    <span id="cnt">0 of 0 ticked</span>
+  </div>
+  <div id="list"></div>
+  <div class="tot"><span>Estimated total (priced items)</span><strong id="total"></strong></div>
+  <button id="reset" type="button">Clear all ticks</button>
+</main>
+<script>
+var DATA = [
+ ["Fresh Produce", [
+  ["Baby spinach","4 bags",110],["Tomatoes","1 kg per week (4-5 kg total)",100],
+  ["Fruit","Weekly allocation (4-5 weeks)",300],["Avocados","12",200],
+  ["English cucumbers","6",80],["Mixed salad leaves","3 x 200 g bags",85],
+  ["Red onions","1.5 kg",45],["Green or red peppers","3",80],
+  ["Fresh basil","3 punnets",60],["Garlic","1 pack / bulb",25],
+  ["Lemons","1 pack (4-6)",30]]],
+ ["Dairy, Eggs & Deli", [
+  ["Eggs","60 total (2 x 30 trays)",160],["Yoghurt","3 x 1 kg tubs",120],
+  ["Feta cheese","2 x 400 g tubs",110],["Sliced deli cold cuts (ham or salami)","3 x 200 g packs",125],
+  ["Halloumi cheese","1 pack (200-300 g)",80],["Butter or margarine","2 x 250 g tubs",75]]],
+ ["Butchery & Frozen", [
+  ["Beef burger patties","10 patties",140],["Beef mince","500 g",70]]],
+ ["Bakery", [
+  ["Wholewheat bread","4 loaves",100],["Ciabatta loaves","3 large",75],
+  ["Pita bread","3 packs (6 per pack)",75]]],
+ ["Pantry & Tinned Goods", [
+  ["Sardines","6 x 120 g cans",135],["Chickpeas","6 x 400 g cans",110],
+  ["Middle cut (pilchards)","2 x 400 g cans",55],["Dried pasta (penne or fusilli)","3 x 500 g packs",60],
+  ["Muesli","1 kg",85],["Chia seeds","1 pack (approx. 200-250 g)",50],
+  ["Black beans","2 x 400 g cans",40],["Soya sauce","1 bottle (250 ml)",65]]],
+ ["Beverages", [
+  ["Hot chocolate","1 tin / pack (500 g)",90],["Cola tonic","1 bottle (750 ml)",55],
+  ["Passion fruit cordial","1 bottle (750 ml)",55],["Soda water","6 x R15",90]]],
+ ["Household & Cleaning", [
+  ["Astonish Limescale cleaner","1 bottle (750 ml)",60],["White vinegar","1 bottle (750 ml - 1 L)",20]]],
+ ["From the Farm", [
+  ["Kalamata olives","From the farm",null]]]
+];
+var KEY = "shopping-dec-2026-v1", st = {};
+try { st = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { st = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+var list = document.getElementById("list"), boxes = [], total = 0;
+DATA.forEach(function (g, gi) {
+  var s = document.createElement("section"), h = document.createElement("h2");
+  var sub = 0; g[1].forEach(function (it) { if (it[2]) sub += it[2]; });
+  h.innerHTML = "<span></span><span></span>"; h.firstChild.textContent = g[0];
+  h.lastChild.textContent = sub ? "R" + sub : ""; s.appendChild(h); total += sub;
+  g[1].forEach(function (it, ii) {
+    var id = gi + "-" + ii, l = document.createElement("label");
+    var c = document.createElement("input"); c.type = "checkbox"; c.checked = !!st[id];
+    var t = document.createElement("span"); t.className = "t"; t.textContent = it[0];
+    var q = document.createElement("span"); q.className = "q"; q.textContent = it[1]; t.appendChild(q);
+    var p = document.createElement("span"); p.className = "p"; p.textContent = it[2] ? "R" + it[2] : "";
+    c.addEventListener("change", function () { if (c.checked) st[id] = 1; else delete st[id]; save(); upd(); });
+    l.appendChild(c); l.appendChild(t); l.appendChild(p); s.appendChild(l); boxes.push(c);
+  });
+  list.appendChild(s);
+});
+document.getElementById("total").textContent = "R" + total.toLocaleString("en-ZA");
+function upd() {
+  var n = boxes.filter(function (b) { return b.checked; }).length;
+  document.getElementById("cnt").textContent = n + " of " + boxes.length + " ticked";
+  document.getElementById("fill").style.width = Math.round(n / boxes.length * 100) + "%";
+}
+document.getElementById("reset").addEventListener("click", function () {
+  st = {}; save(); boxes.forEach(function (b) { b.checked = false; }); upd();
+});
+upd();
+</script>
+</body>
+</html>
